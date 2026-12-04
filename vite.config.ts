@@ -1,7 +1,8 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
+import { buildWebManifest } from './src/pwa/webManifest.ts'
 
 const projectRoot = import.meta.dirname
 const NOMINATIM_USER_AGENT = 'FrotaMaq/1.0 (https://frotamaq.app; suporte@frotamaq.app)'
@@ -16,6 +17,31 @@ function resolveViteBase(): string {
     return '/FrotaMaq/'
   }
   return '/'
+}
+
+function frotamaqPwa(base: string): Plugin {
+  const source = `${JSON.stringify(buildWebManifest(base), null, 2)}\n`
+  return {
+    name: 'frotamaq-pwa-manifest',
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use((req, res, next) => {
+        const url = req.url?.split('?')[0] ?? ''
+        if (url.endsWith('/manifest.webmanifest') || url === '/manifest.webmanifest') {
+          res.setHeader('Content-Type', 'application/manifest+json')
+          res.end(source)
+          return
+        }
+        next()
+      })
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest.webmanifest',
+        source,
+      })
+    },
+  }
 }
 
 const geoProxy = {
@@ -37,7 +63,7 @@ const geoProxy = {
 
 export default defineConfig({
   base: resolveViteBase(),
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), frotamaqPwa(resolveViteBase())],
   envDir: '.',
   envPrefix: 'VITE_',
   server: {

@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import 'leaflet/dist/leaflet.css'
 import App from './App'
+import { registerPwa } from './pwa/registerPwa'
+
+registerPwa()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

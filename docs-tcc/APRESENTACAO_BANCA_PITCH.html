@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FrotaMaq — Pitch de banca</title>
+  <link rel="icon" type="image/svg+xml" href="../public/logo-frotamaq.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #0f172a;
+      --navy-800: #1e293b;
+      --action: #2563eb;
+      --esg: #10b981;
+      --ia: #06b6d4;
+      --sky: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--navy); color: var(--text); font-family: Inter, system-ui, sans-serif; overflow: hidden; }
+    .deck { height: 100%; width: 100%; position: relative; }
+    .slide {
+      position: absolute; inset: 0;
+      display: none; flex-direction: column; justify-content: center;
+      padding: 7vh 8vw 10vh;
+      background:
+        radial-gradient(1200px 500px at 110% -10%, rgba(37,99,235,.28), transparent 55%),
+        radial-gradient(900px 420px at -10% 110%, rgba(16,185,129,.18), transparent 50%),
+        radial-gradient(700px 320px at 80% 100%, rgba(6,182,212,.16), transparent 50%),
+        var(--navy);
+    }
+    .slide.active { display: flex; animation: rise .38s ease; }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    .topbar { position: absolute; top: 3.2vh; left: 8vw; right: 8vw; display: flex; align-items: center; justify-content: space-between; z-index: 2; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .04em; }
+    .brand svg { width: 40px; height: 40px; }
+    .brand span { font-size: 15px; }
+    .counter { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .kicker { color: var(--sky); font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; margin-bottom: 14px; }
+    h1 { font-size: clamp(32px, 4.6vw, 64px); line-height: 1.08; font-weight: 800; max-width: 18ch; }
+    h2 { font-size: clamp(28px, 3.4vw, 48px); line-height: 1.15; font-weight: 800; max-width: 22ch; }
+    .lead { margin-top: 18px; font-size: clamp(16px, 1.5vw, 22px); color: #cbd5e1; max-width: 46ch; line-height: 1.45; }
+    .authors { margin-top: 36px; color: var(--muted); font-size: 15px; line-height: 1.7; }
+    .authors strong { color: var(--text); font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-top: 32px; }
+    .card {
+      background: rgba(30,41,59,.72);
+      border: 1px solid rgba(148,163,184,.16);
+      border-radius: 18px;
+      padding: 20px 20px 22px;
+      backdrop-filter: blur(10px);
+    }
+    .card .dot { width: 10px; height: 10px; border-radius: 99px; margin-bottom: 14px; }
+    .card h3 { font-size: 17px; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+    .chip {
+      border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+      background: rgba(37,99,235,.16); color: #93c5fd; border: 1px solid rgba(37,99,235,.28);
+    }
+    .chip.esg { background: rgba(16,185,129,.14); color: #6ee7b7; border-color: rgba(16,185,129,.28); }
+    .chip.ia { background: rgba(6,182,212,.14); color: #67e8f9; border-color: rgba(6,182,212,.28); }
+    .cta {
+      margin-top: 36px; display: inline-flex; align-items: center; gap: 10px;
+      background: var(--action); color: white; font-weight: 700; font-size: 18px;
+      padding: 14px 22px; border-radius: 999px; letter-spacing: .02em;
+      box-shadow: 0 12px 30px rgba(37,99,235,.35);
+    }
+    .hint {
+      position: absolute; bottom: 3.4vh; left: 8vw; right: 8vw;
+      display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px;
+    }
+    .dots { display: flex; gap: 8px; }
+    .dots button {
+      width: 8px; height: 8px; border-radius: 99px; border: 0; background: #334155; cursor: pointer;
+    }
+    .dots button.on { width: 22px; background: var(--action); }
+    .progress { position: absolute; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, var(--action), var(--ia), var(--esg)); transition: width .25s ease; }
+    .big-stat { font-size: clamp(36px, 5vw, 64px); font-weight: 800; color: white; }
+    .big-stat span { color: var(--ia); }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+    <div class="progress" id="progress"></div>
+    <div class="topbar">
+      <div class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="fm-bg" x1="8" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#1e293b"/><stop offset="1" stop-color="#0f172a"/>
+            </linearGradient>
+            <linearGradient id="fm-machine" x1="10" y1="16" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#93c5fd"/><stop offset="1" stop-color="#2563eb"/>
+            </linearGradient>
+            <linearGradient id="fm-leaf" x1="42" y1="10" x2="58" y2="28" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#34d399"/><stop offset="1" stop-color="#059669"/>
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="16" fill="url(#fm-bg)"/>
+          <path fill="url(#fm-machine)" d="M11 39.2c0 1.2 1 2.2 2.2 2.2h31.1c1.4 0 2.6-1 2.9-2.4l1.1-5.2c.2-1.1-.4-2.2-1.5-2.6l-8.3-3.1-3.4-6.3A3.4 3.4 0 0 0 32.1 20H21.6c-.9 0-1.8.5-2.3 1.3L16.4 27H13.2A2.2 2.2 0 0 0 11 29.2v10z"/>
+          <circle cx="20.4" cy="44.6" r="4.6" fill="#cbd5e1"/>
+          <circle cx="40.2" cy="44.6" r="4.6" fill="#cbd5e1"/>
+          <path fill="url(#fm-leaf)" d="M46.2 13.5c7.4 2.4 11.6 8.8 10.2 15.4-6.8-1.2-12.4-6.8-10.2-15.4z"/>
+        </svg>
+        <span>FrotaMaq</span>
+      </div>
+      <div class="counter" id="counter">01 / 06</div>
+    </div>
+
+    <section class="slide active" data-slide="1">
+      <p class="kicker">Trabalho de Conclusão de Curso</p>
+      <h1>FrotaMaq — Gestão Inteligente de Frotas, Sustentabilidade (ESG) e Apoio à Decisão com IA</h1>
+      <p class="lead">Plataforma web que une operação da frota, mensuração de CO₂ e um co-piloto de IA somente leitura.</p>
+      <p class="authors">
+        <strong>Gabriel Felipe Spohn · Gustavo Henrique da Silva · Lucas Eduardo de Lima</strong><br />
+        Engenharia de Software — Cascavel, PR
+      </p>
+    </section>
+
+    <section class="slide" data-slide="2">
+      <p class="kicker">O problema</p>
+      <h2>Gestão no escuro custa quebra, CO₂ invisível e risco de IA.</h2>
+      <div class="grid">
+        <article class="card"><div class="dot" style="background:#64748b"></div><h3>Planilha e WhatsApp</h3><p>Histórico da frota espalhado. Decisão no feeling, não no dado.</p></article>
+        <article class="card"><div class="dot" style="background:#2563eb"></div><h3>Preventiva atrasada</h3><p>Quebra na estrada porque a OS não estava no fluxo da viagem.</p></article>
+        <article class="card"><div class="dot" style="background:#10b981"></div><h3>CO₂ sem mensuração</h3><p>ESG vira discurso: não há kg de CO₂ ligado ao KM real da viagem.</p></article>
+        <article class="card"><div class="dot" style="background:#06b6d4"></div><h3>IA sem governança</h3><p>Chat genérico que pode inventar dados — ou pior, alterar a produção.</p></article>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="3">
+      <p class="kicker">A solução</p>
+      <h2>SPA + PWA: no navegador agora, na tela inicial do celular sem loja.</h2>
+      <p class="lead">React 19 + TypeScript no cliente. Supabase (PostgreSQL + Auth) com Row Level Security e 4 perfis isolados por empresa.</p>
+      <div class="chips">
+        <span class="chip">SPA React 19</span>
+        <span class="chip">PWA instalável</span>
+        <span class="chip">TypeScript</span>
+        <span class="chip">Supabase + RLS</span>
+        <span class="chip">Super Admin · Gestor · Mecânico · Motorista</span>
+        <span class="chip esg">Multi-tenant</span>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="4">
+      <p class="kicker">Inovação 1 e 2 — ESG</p>
+      <h2>CO₂ no fluxo da viagem. ROI verde. Score 0–100.</h2>
+      <div class="grid">
+        <article class="card"><div class="dot" style="background:#10b981"></div><h3>Calculadora de CO₂</h3><p>Estimativa embarcada no KM da reserva — diesel, gasolina, etanol ou elétrico.</p></article>
+        <article class="card"><div class="dot" style="background:#2563eb"></div><h3>Simulador energético</h3><p>ROI Verde: quanto custa e quanto CO₂ cai ao eletrificar ou ir para etanol.</p></article>
+        <article class="card"><div class="dot" style="background:#06b6d4"></div><h3>Score da frota</h3><p>Índice 0 a 100 de saúde e eficiência: preventiva em dia + mix + emissão.</p></article>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="5">
+      <p class="kicker">Inovação 3 — Co-Piloto IA</p>
+      <h2>Diagnóstico híbrido, com guardrail: a IA não escreve no banco.</h2>
+      <div class="grid">
+        <article class="card"><div class="dot" style="background:#06b6d4"></div><h3>Heurística + Gemini</h3><p>Respostas sobre snapshot real da frota — veículos, OS, viagens e ESG.</p></article>
+        <article class="card"><div class="dot" style="background:#2563eb"></div><h3>Somente leitura</h3><p>Pedido de exclusão, alteração ou cadastro é bloqueado antes de ir ao modelo.</p></article>
+        <article class="card"><div class="dot" style="background:#10b981"></div><h3>Fallback offline</h3><p>Se a API cair, a heurística local continua o diagnóstico. Sem alucinar mutação.</p></article>
+      </div>
+    </section>
+
+    <section class="slide" data-slide="6">
+      <p class="kicker">Engenharia · vamos ao vivo</p>
+      <p class="big-stat">248 testes <span>+ 14 segurança</span></p>
+      <p class="lead">Vitest na esteira. CI/CD no GitHub Actions. PWA instalável. Fotos em OS e veículos. Relatórios PDF/CSV com o veículo completo.</p>
+      <div class="cta">Abrir o FrotaMaq — demonstração ao vivo →</div>
+      <div class="chips" style="margin-top:22px">
+        <span class="chip">CI/CD GitHub Actions</span>
+        <span class="chip esg">Anexos visuais</span>
+        <span class="chip ia">Relatórios detalhados</span>
+      </div>
+    </section>
+
+    <div class="hint">
+      <span>← → navegar · Espaço avança · F11 tela cheia</span>
+      <div class="dots" id="dots"></div>
+    </div>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'))
+    const dots = document.getElementById('dots')
+    const counter = document.getElementById('counter')
+    const progress = document.getElementById('progress')
+    let i = 0
+
+    slides.forEach((_, idx) => {
+      const b = document.createElement('button')
+      b.addEventListener('click', () => go(idx))
+      dots.appendChild(b)
+    })
+
+    function go(n) {
+      i = (n + slides.length) % slides.length
+      slides.forEach((s, idx) => s.classList.toggle('active', idx === i))
+      Array.from(dots.children).forEach((d, idx) => d.classList.toggle('on', idx === i))
+      counter.textContent = String(i + 1).padStart(2, '0') + ' / 0' + slides.length
+      progress.style.width = ((i + 1) / slides.length * 100) + '%'
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(i + 1) }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(i - 1) }
+      if (e.key === 'Home') go(0)
+      if (e.key === 'End') go(slides.length - 1)
+      if (/^[1-6]$/.test(e.key)) go(Number(e.key) - 1)
+    })
+
+    let startX = 0
+    document.addEventListener('touchstart', e => { startX = e.changedTouches[0].clientX }, { passive: true })
+    document.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - startX
+      if (dx < -50) go(i + 1)
+      if (dx > 50) go(i - 1)
+    })
+
+    go(0)
+  </script>
+</body>
+</html>
