@@ -7,6 +7,8 @@ import type {
   TipoManutencao,
 } from '@/types/database'
 import { Manutencao } from '@/domain/entities/Manutencao'
+import { embedAnexosInObservacao, extractAnexosFromObservacao, sanitizeAttachmentList } from '@/lib/imageAttachment'
+import { mergeAttachments } from '@/lib/attachmentStore'
 
 type ManutencaoRow = ManutencaoDTO & {
   valor?: number
@@ -133,7 +135,10 @@ export class ManutencaoMapper {
     if (input.pecas_trocadas != null) payload.pecas_trocadas = input.pecas_trocadas
     if (input.valor_mao_de_obra != null) payload.valor_mao_de_obra = input.valor_mao_de_obra
     if (input.valor_pecas != null) payload.valor_pecas = input.valor_pecas
-    if (input.observacao != null) payload.observacao = input.observacao
+    if (input.observacao != null || input.anexos != null) {
+      payload.observacao = embedAnexosInObservacao(input.observacao, input.anexos ?? [])
+    }
+    if (input.anexos != null) payload.anexos = sanitizeAttachmentList(input.anexos)
     if (input.proxima_manutencao_km != null) payload.proxima_manutencao_km = input.proxima_manutencao_km
 
     const mao = input.valor_mao_de_obra ?? 0
@@ -162,7 +167,10 @@ export class ManutencaoMapper {
     if (input.pecas_trocadas !== undefined) payload.pecas_trocadas = input.pecas_trocadas
     if (input.valor_mao_de_obra !== undefined) payload.valor_mao_de_obra = input.valor_mao_de_obra
     if (input.valor_pecas !== undefined) payload.valor_pecas = input.valor_pecas
-    if (input.observacao !== undefined) payload.observacao = input.observacao
+    if (input.observacao !== undefined || input.anexos !== undefined) {
+      payload.observacao = embedAnexosInObservacao(input.observacao, input.anexos ?? [])
+    }
+    if (input.anexos !== undefined) payload.anexos = sanitizeAttachmentList(input.anexos)
     if (input.proxima_manutencao_km !== undefined) payload.proxima_manutencao_km = input.proxima_manutencao_km
     if (input.valor_mao_de_obra != null || input.valor_pecas != null) {
       payload.valor_total = (input.valor_mao_de_obra ?? 0) + (input.valor_pecas ?? 0)
@@ -211,6 +219,8 @@ export class ManutencaoMapper {
     const pecas = ManutencaoMapper.parsePecasTrocadas(row.pecas_trocadas)
     const valorPecas = row.valor_pecas ?? pecas.reduce((sum, p) => sum + p.quantidade * p.valor_unitario, 0)
     const valorMao = row.valor_mao_de_obra ?? 0
+    const parsedAnexos = extractAnexosFromObservacao(row.observacao)
+    const anexos = mergeAttachments('manutencao', row.id, [...(row.anexos ?? []), ...parsedAnexos.anexos])
 
     return new Manutencao({
       id: row.id,
@@ -226,7 +236,8 @@ export class ManutencaoMapper {
       valorPecas,
       pecasTrocadas: pecas,
       kmAtualVeiculo: row.km_atual_veiculo ?? null,
-      observacao: row.observacao ?? null,
+      observacao: parsedAnexos.observacao,
+      anexos,
       proximaManutencaoKm: row.proxima_manutencao_km ?? null,
       metodoPagamento:
         ManutencaoMapper.normalizeFormaPagamento(formaPagamento) ?? formaPagamento,

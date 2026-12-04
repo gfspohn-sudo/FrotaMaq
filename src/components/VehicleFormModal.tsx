@@ -11,6 +11,8 @@ import { getVeiculoKm, getVeiculoMarca, getVeiculoModelo } from '@/lib/dbCompat'
 import { formatErrorMessage } from '@/lib/formatError'
 import type { Veiculo, StatusVeiculo, NovoVeiculo, Empresa } from '@/types/database'
 import { STATUS_VEICULO_LABELS } from '@/types/database'
+import { ImageAttachmentField } from '@/components/ImageAttachmentField'
+import { mergeAttachments } from '@/lib/attachmentStore'
 
 interface VehicleFormModalProps {
   isOpen: boolean
@@ -39,6 +41,7 @@ export function VehicleFormModal({ isOpen, onClose, onSuccess, veiculo }: Vehicl
   const [error, setError] = useState('')
   const [empresas, setEmpresas] = useState<Empresa[]>([])
   const [form, setForm] = useState({ ...emptyForm, empresa_id: '' })
+  const [fotos, setFotos] = useState<string[]>([])
 
   useEffect(() => {
     if (!isOpen) return
@@ -58,12 +61,14 @@ export function VehicleFormModal({ isOpen, onClose, onSuccess, veiculo }: Vehicl
         status: (veiculo.status as StatusVeiculo) ?? 'disponivel',
         empresa_id: veiculo.empresa_id ?? '',
       })
+      setFotos(mergeAttachments('veiculo', veiculo.id, [veiculo.foto_url, ...(veiculo.fotos ?? [])]))
     } else {
       const defaultEmpresaId = isSuperAdminUser
         ? (filterEmpresaId ?? '')
         : (profile?.empresa_id ?? '')
 
       setForm({ ...emptyForm, empresa_id: defaultEmpresaId })
+      setFotos([])
     }
 
     setError('')
@@ -101,6 +106,8 @@ export function VehicleFormModal({ isOpen, onClose, onSuccess, veiculo }: Vehicl
       km_atual: Number(form.km_atual),
       status: form.status,
       empresa_id: empresaId,
+      foto_url: fotos[0] ?? null,
+      fotos,
     }
 
     const result = isEditing && veiculo
@@ -206,6 +213,13 @@ export function VehicleFormModal({ isOpen, onClose, onSuccess, veiculo }: Vehicl
           value={form.status}
           onChange={e => setForm(prev => ({ ...prev, status: e.target.value as StatusVeiculo }))}
           options={statusOptions}
+        />
+        <ImageAttachmentField
+          label="Fotos do veículo"
+          hint="Painel, lateral ou avaria. O upload usa o Storage se o bucket existir; senão a miniatura fica comprimida no cadastro."
+          values={fotos}
+          onChange={setFotos}
+          pathPrefix={`veiculos/${form.empresa_id || 'frota'}`}
         />
         {error && (
           <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>

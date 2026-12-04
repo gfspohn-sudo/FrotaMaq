@@ -34,6 +34,7 @@ export interface ManutencaoProps {
   valorMaoDeObra?: number
   valorPecas?: number
   observacao?: string | null
+  anexos?: string[]
   status: StatusManutencao
   createdAt: string
   veiculoResumo?: VeiculoResumoProps | null
@@ -66,6 +67,7 @@ export class Manutencao {
   readonly valorMaoDeObra: Money
   readonly valorPecas: Money
   readonly observacao: string | null
+  readonly anexos: string[]
   readonly status: StatusManutencao
   readonly createdAt: string
   readonly veiculoResumo: VeiculoResumoProps | null
@@ -87,6 +89,7 @@ export class Manutencao {
     this.valorMaoDeObra = Money.from(props.valorMaoDeObra ?? 0)
     this.valorPecas = Money.from(props.valorPecas ?? 0)
     this.observacao = props.observacao ?? null
+    this.anexos = props.anexos ?? []
     this.status = props.status
     this.createdAt = props.createdAt
     this.veiculoResumo = props.veiculoResumo ?? null
@@ -160,6 +163,7 @@ export class Manutencao {
       pecas_trocadas: this.pecasTrocadas,
       km_atual_veiculo: this.kmAtualVeiculo,
       observacao: this.observacao,
+      anexos: this.anexos,
       data_manutencao: this.dataHora,
       data_proxima_manutencao: this.proximaManutencaoData,
       proxima_manutencao_km: this.proximaManutencaoKm,

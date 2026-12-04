@@ -5,6 +5,7 @@ import {
   ExecutiveReportService,
   REPORT_TITLES,
   formatPeriodRange,
+  withVehicleFilterMeta,
   type ExecutiveReportKind,
   type ExecutiveReportMeta,
 } from '@/domain/services/ExecutiveReportService'
@@ -92,29 +93,33 @@ function exportFleet(input: ReportExportInput, data: Awaited<ReturnType<typeof l
 
   const doc = createExecutivePdf(meta, {
     orientation: 'landscape',
-    headers: ['Placa', 'Modelo', 'Status', 'KM acumulado', 'Combustível', 'Saúde', 'Resumo de saúde'],
+    headers: ['Placa', 'Marca', 'Modelo', 'Ano', 'Combustível', 'KM atual', 'Status operacional', 'Saúde', 'Resumo de saúde'],
     rows: report.rows.map(row => [
       row.placa,
-      `${row.marca} ${row.modelo}`.trim(),
-      row.status,
-      row.kmLabel,
+      row.marca,
+      row.modelo,
+      row.ano,
       row.combustivel,
+      row.kmLabel,
+      row.status,
       row.saude,
       row.resumo,
     ]),
     kpis: report.kpis,
     emptyMessage: 'Nenhum veículo encontrado para os filtros selecionados.',
     columnStyles: {
-      0: { cellWidth: 28 },
-      1: { cellWidth: 48 },
+      0: { cellWidth: 24 },
+      1: { cellWidth: 28 },
       2: { cellWidth: 32 },
-      3: { cellWidth: 30 },
-      4: { cellWidth: 28 },
-      5: { cellWidth: 26 },
-      6: { cellWidth: 'auto' },
+      3: { cellWidth: 16 },
+      4: { cellWidth: 26 },
+      5: { cellWidth: 24 },
+      6: { cellWidth: 30 },
+      7: { cellWidth: 22 },
+      8: { cellWidth: 'auto' },
     },
     foot: report.rows.length
-      ? [[{ content: `Total: ${report.rows.length} veículo(s)`, colSpan: 7 }]]
+      ? [[{ content: `Total: ${report.rows.length} veículo(s)`, colSpan: 9 }]]
       : undefined,
   })
   downloadPdfBlob(pdfToBlob(doc), filename)
@@ -181,12 +186,12 @@ function exportMaintenance(input: ReportExportInput, data: Awaited<ReturnType<ty
   }
 
   const headers = includeCosts
-    ? ['OS', 'Data', 'Placa', 'Tipo', 'Descrição', 'Peças trocadas', 'Custo', 'Preventiva', 'Status']
-    : ['OS', 'Data', 'Placa', 'Tipo', 'Descrição', 'Peças trocadas', 'Preventiva', 'Status']
+    ? ['OS', 'Data', 'Veículo (placa, marca, modelo, ano, combustível, KM, status)', 'Tipo', 'Descrição', 'Peças trocadas', 'Custo', 'Preventiva', 'Status']
+    : ['OS', 'Data', 'Veículo (placa, marca, modelo, ano, combustível, KM, status)', 'Tipo', 'Descrição', 'Peças trocadas', 'Preventiva', 'Status']
 
   const rows = report.rows.map(row => includeCosts
-    ? [row.os, row.data, row.placa, row.tipo, row.descricao, row.pecas, row.custoLabel, row.preventiva, row.status]
-    : [row.os, row.data, row.placa, row.tipo, row.descricao, row.pecas, row.preventiva, row.status])
+    ? [row.os, row.data, row.veiculoDetalhe, row.tipo, row.descricao, row.pecas, row.custoLabel, row.preventiva, row.status]
+    : [row.os, row.data, row.veiculoDetalhe, row.tipo, row.descricao, row.pecas, row.preventiva, row.status])
 
   const foot = report.rows.length
     ? [includeCosts
@@ -211,20 +216,21 @@ function exportMaintenance(input: ReportExportInput, data: Awaited<ReturnType<ty
     emptyMessage: 'Nenhuma ordem de serviço no período selecionado.',
     columnStyles: includeCosts
       ? {
-          0: { cellWidth: 18 },
-          1: { cellWidth: 24 },
-          2: { cellWidth: 26 },
-          3: { cellWidth: 24 },
-          4: { cellWidth: 48 },
-          5: { cellWidth: 46 },
-          6: { cellWidth: 26 },
-          7: { cellWidth: 26 },
+          0: { cellWidth: 16 },
+          1: { cellWidth: 22 },
+          2: { cellWidth: 58 },
+          3: { cellWidth: 22 },
+          4: { cellWidth: 40 },
+          5: { cellWidth: 36 },
+          6: { cellWidth: 24 },
+          7: { cellWidth: 24 },
           8: { cellWidth: 'auto' },
         }
       : {
-          0: { cellWidth: 18 },
-          4: { cellWidth: 56 },
-          5: { cellWidth: 52 },
+          0: { cellWidth: 16 },
+          2: { cellWidth: 64 },
+          4: { cellWidth: 48 },
+          5: { cellWidth: 44 },
         },
     foot,
   })
@@ -234,8 +240,8 @@ function exportMaintenance(input: ReportExportInput, data: Awaited<ReturnType<ty
 
 /** Facade unificado — exporta relatórios executivos em PDF e CSV/Excel. */
 export async function exportExecutiveReport(input: ReportExportInput): Promise<ReportExportResult> {
-  const meta = buildMeta(input.kind, input)
   const data = await loadOperationalData(input)
+  const meta = withVehicleFilterMeta(buildMeta(input.kind, input), data.veiculos, input.veiculoId)
 
   const filename = input.kind === 'frota'
     ? exportFleet(input, data, meta)

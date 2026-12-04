@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PeriodoFinanceiro } from '@/domain/value-objects/PeriodoFinanceiro'
 import {
   ExecutiveReportService,
+  withVehicleFilterMeta,
   type ExecutiveReportMeta,
 } from '@/domain/services/ExecutiveReportService'
 import type { Manutencao, Reserva, Veiculo } from '@/types/database'
@@ -142,6 +143,11 @@ describe('ExecutiveReportService', () => {
 
     expect(report.rows).toHaveLength(2)
     expect(report.rows[0]?.os).toBe('OS-001')
+    expect(report.rows[0]?.marca).toBe('Volvo')
+    expect(report.rows[0]?.ano).toBe('2024')
+    expect(report.rows[0]?.combustivel).toBe('Diesel')
+    expect(report.rows[0]?.statusVeiculo).toBe('Disponível')
+    expect(report.rows[0]?.veiculoDetalhe).toContain('ABC-1D23')
     expect(report.rows[0]?.pecas).toContain('Filtro de óleo')
     expect(report.rows[1]?.pecas).toContain('Pastilha de freio (2x)')
     expect(report.totalCusto).toBe(2000)
@@ -173,9 +179,12 @@ describe('ExecutiveReportService', () => {
     expect(csv.startsWith('\uFEFF')).toBe(true)
     expect(csv).toContain('Relatório;Relatório Geral da Frota')
     expect(csv).toContain('Usuário;Gabriel (Gestor)')
-    expect(csv).toContain('Placa;Modelo;Marca;Status')
+    expect(csv).toContain('Placa;Marca;Modelo;Ano;Tipo de combustível;Quilometragem atual;Status operacional')
     expect(csv).toContain('ABC-1D23')
+    expect(csv).toContain('2024')
     expect(csv).toContain('Diesel')
+    expect(csv).toContain('12.000 km')
+    expect(csv).toContain('Disponível')
   })
 
   it('gera CSV ESG e de manutenções com valores em pt-BR', () => {
@@ -199,6 +208,39 @@ describe('ExecutiveReportService', () => {
     expect(osCsv).toContain('OS-001')
     expect(osCsv).toContain('450,50')
     expect(osCsv).toContain('Filtro de óleo (1x)')
+    expect(osCsv).toContain('Placa;Marca;Modelo;Ano;Tipo de combustível;KM atual;Status operacional')
+    expect(osCsv).toContain('Volvo')
+    expect(osCsv).toContain('FH 540')
+  })
+
+  it('inclui especificações do veículo no cabeçalho quando o relatório é filtrado', () => {
+    const report = ExecutiveReportService.buildFleetReport(
+      [makeVeiculo()],
+      [],
+      [],
+      { veiculoId: 'veh-1' },
+      NOW,
+    )
+    const meta = {
+      ...META,
+      vehicleHeadline: 'ABC-1D23 · Volvo FH 540 · 2024 · Diesel · 12.000 km · Disponível',
+      vehicleSpecs: [
+        ['Placa', 'ABC-1D23'],
+        ['Marca', 'Volvo'],
+        ['Modelo', 'FH 540'],
+        ['Ano', '2024'],
+        ['Tipo de combustível', 'Diesel'],
+        ['Quilometragem atual', '12.000 km'],
+        ['Status operacional', 'Disponível'],
+      ] as Array<readonly [string, string]>,
+    }
+    const csv = ExecutiveReportService.fleetToCsv(report, meta)
+    expect(csv).toContain('Veículo filtrado;ABC-1D23')
+    expect(csv).toContain('Tipo de combustível;Diesel')
+    expect(report.rows[0]?.ano).toBe('2024')
+    const filteredMeta = withVehicleFilterMeta(META, [makeVeiculo()], 'veh-1')
+    expect(filteredMeta.vehicleHeadline).toContain('ABC-1D23')
+    expect(filteredMeta.vehicleSpecs?.some(line => line[0] === 'Ano' && line[1] === '2024')).toBe(true)
   })
 
   it('gera nome de arquivo padronizado', () => {

@@ -57,6 +57,7 @@ export interface Veiculo {
   marca?: string
   modelo?: string
   foto_url?: string | null
+  fotos?: string[]
   empresas?: Pick<Empresa, 'nome'>
   /** Opcional — usado na estimativa ESG quando existir no cadastro. */
   tipo_combustivel?: 'diesel' | 'gasolina' | 'etanol' | 'eletrico' | null
@@ -119,6 +120,7 @@ export interface Manutencao {
   local?: string | null
   metodo_pagamento?: MetodoPagamento | null
   proxima_manutencao_data?: string | null
+  anexos?: string[]
   veiculos?: {
     placa: string
     nome_exibicao?: string
@@ -148,6 +150,7 @@ export interface NovaManutencao {
   valor_pecas?: number
   observacao?: string | null
   proxima_manutencao_km?: number | null
+  anexos?: string[]
 }
 
 /** Payload de criação — marca/modelo convertidos para `nome_exibicao` no mapper. */
@@ -163,6 +166,8 @@ export interface NovoVeiculo {
   status: StatusVeiculo
   intervalo_manutencao_km?: number
   intervalo_manutencao_dias?: number
+  foto_url?: string | null
+  fotos?: string[]
 }
 
 export interface Alerta {

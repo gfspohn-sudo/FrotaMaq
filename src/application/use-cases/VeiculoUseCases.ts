@@ -37,7 +37,7 @@ export class GetVeiculoByIdUseCase {
 
   async execute(id: string, empresaId?: string) {
     const { data, error } = await this.veiculoRepo.findById(id, empresaId)
-    return { data: data?.toDTO() ?? null, error }
+    return { data: data ? VeiculoMapper.toDTO(data) : null, error }
   }
 }
 
@@ -55,7 +55,7 @@ export class CreateVeiculoUseCase {
     }
 
     const { data, error } = await this.veiculoRepo.create(input)
-    return { data: data?.toDTO() ?? null, error }
+    return { data: data ? VeiculoMapper.toDTO(data) : null, error }
   }
 }
 
@@ -86,7 +86,7 @@ export class UpdateVeiculoUseCase {
       : null
 
     const { data, error } = await this.veiculoRepo.update(id, input, empresaId)
-    const dto = data?.toDTO() ?? null
+    const dto = data ? VeiculoMapper.toDTO(data) : null
 
     if (!error && dto && input.status && previous?.status !== input.status) {
       if (input.status === 'em_manutencao') {

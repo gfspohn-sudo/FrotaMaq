@@ -27,6 +27,7 @@ import {
   normalizeTipoManutencao,
 } from '@/lib/dbCompat'
 import { ManutencaoMapper } from '@/infrastructure/mappers/ManutencaoMapper'
+import { ImageThumbnailGallery } from '@/components/ImageAttachmentField'
 
 interface MaintenanceDetailModalProps {
   manutencao: Manutencao | null
@@ -111,6 +112,11 @@ export function MaintenanceDetailModal({
           {manutencao.observacao && (
             <DetailRow label="Observação" value={manutencao.observacao} />
           )}
+        </div>
+
+        <div>
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-muted">Imagens anexadas</p>
+          <ImageThumbnailGallery urls={manutencao.anexos} />
         </div>
 
         {(manutencao.pecas_trocadas?.length ?? 0) > 0 && (

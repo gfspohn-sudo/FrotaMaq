@@ -4,6 +4,8 @@ import type { IVeiculoRepository, VeiculoListFilter } from '@/domain/repositorie
 import type { NovoVeiculo } from '@/types/database'
 import { VeiculoMapper } from '@/infrastructure/mappers/VeiculoMapper'
 import type { Veiculo as VeiculoDTO } from '@/types/database'
+import { writeStoredAttachments } from '@/lib/attachmentStore'
+import { isMissingColumnError, omitKeys } from '@/lib/supabaseOptionalColumns'
 
 export class SupabaseVeiculoRepository implements IVeiculoRepository {
   async findAll(filter?: VeiculoListFilter) {
@@ -41,25 +43,38 @@ export class SupabaseVeiculoRepository implements IVeiculoRepository {
 
   async create(input: NovoVeiculo) {
     return runSupabaseQuery('veiculos.create', async () => {
-      const payload = VeiculoMapper.toDbPayload(input)
-      const { data, error } = await supabase.from('veiculos').insert(payload).select('*, empresas(nome)').single()
-      return {
-        data: data ? VeiculoMapper.toDomain(data as VeiculoDTO) : null,
-        error,
+      let payload = VeiculoMapper.toDbPayload(input)
+      let { data, error } = await supabase.from('veiculos').insert(payload).select('*, empresas(nome)').single()
+      if (error && isMissingColumnError(error) && 'foto_url' in payload) {
+        payload = omitKeys(payload, ['foto_url'])
+        ;({ data, error } = await supabase.from('veiculos').insert(payload).select('*, empresas(nome)').single())
       }
+      const entity = data ? VeiculoMapper.toDomain(data as VeiculoDTO) : null
+      if (entity) {
+        writeStoredAttachments('veiculo', entity.id, input.fotos ?? (input.foto_url ? [input.foto_url] : []))
+      }
+      return { data: entity, error }
     })
   }
 
   async update(id: string, input: Partial<NovoVeiculo>, empresaId?: string) {
     return runSupabaseQuery('veiculos.update', async () => {
-      const payload = VeiculoMapper.toDbUpdate(input)
-      let query = supabase.from('veiculos').update(payload).eq('id', id)
-      if (empresaId) query = query.eq('empresa_id', empresaId)
-      const { data, error } = await query.select('*, empresas(nome)').single()
-      return {
-        data: data ? VeiculoMapper.toDomain(data as VeiculoDTO) : null,
-        error,
+      let payload = VeiculoMapper.toDbUpdate(input)
+      const runUpdate = async () => {
+        let query = supabase.from('veiculos').update(payload).eq('id', id)
+        if (empresaId) query = query.eq('empresa_id', empresaId)
+        return query.select('*, empresas(nome)').single()
       }
+      let { data, error } = await runUpdate()
+      if (error && isMissingColumnError(error) && 'foto_url' in payload) {
+        payload = omitKeys(payload, ['foto_url'])
+        ;({ data, error } = await runUpdate())
+      }
+      const entity = data ? VeiculoMapper.toDomain(data as VeiculoDTO) : null
+      if (entity && (input.fotos || input.foto_url !== undefined)) {
+        writeStoredAttachments('veiculo', entity.id, input.fotos ?? (input.foto_url ? [input.foto_url] : []))
+      }
+      return { data: entity, error }
     })
   }
 

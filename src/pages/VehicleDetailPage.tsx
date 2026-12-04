@@ -13,7 +13,8 @@ import { MaintenanceDetailModal } from '@/components/MaintenanceDetailModal'
 import { MaintenanceCard } from '@/components/MaintenanceCard'
 import { VehicleFormModal } from '@/components/VehicleFormModal'
 import { getVeiculoById, deleteVeiculo, updateVeiculo } from '@/services/vehicles'
-import { safeHttpsUrl } from '@/lib/safeMediaUrl'
+import { isSafeMediaSrc } from '@/lib/imageAttachment'
+import { ImageThumbnailGallery } from '@/components/ImageAttachmentField'
 import { getManutencoes } from '@/services/maintenance'
 import {
   solicitarAcessoRelatorio,
@@ -259,7 +260,8 @@ export function VehicleDetailPage() {
   const proximaUrgency = proximaManutencao
     ? getMaintenanceUrgency(proximaManutencao, veiculoKm)
     : null
-  const fotoSrc = safeHttpsUrl(veiculo.foto_url)
+  const fotoSrc = isSafeMediaSrc(veiculo.foto_url ?? veiculo.fotos?.[0])
+  const fotosVeiculo = [veiculo.foto_url, ...(veiculo.fotos ?? [])].filter((url): url is string => Boolean(isSafeMediaSrc(url)))
 
   return (
     <div>
@@ -344,9 +346,22 @@ export function VehicleDetailPage() {
         ))}
       </div>
 
+      {canCreateMaintenance && (
+        <div className="border-b border-border bg-surface px-4 py-3 lg:px-8">
+          <Button className="w-full sm:w-auto" onClick={() => setShowMaintenanceModal(true)}>
+            + Nova manutenção
+          </Button>
+        </div>
+      )}
+
       <div className="page-section">
         {tab === 'resumo' && (
           <>
+            <Card>
+              <p className="mb-2 text-xs font-medium uppercase text-fg-muted">Registro visual</p>
+              <ImageThumbnailGallery urls={fotosVeiculo} emptyLabel="Nenhuma foto cadastrada para este veículo." />
+            </Card>
+
             {canViewMaintenance && (
               <IaInsightsCard
                 scope="veiculo"
@@ -525,7 +540,7 @@ export function VehicleDetailPage() {
         )}
 
         {showMaintenanceTabs && tab === 'historico' && (
-          <div className="space-y-4">
+          <div className="space-y-4 pb-16 lg:pb-0">
             <Card>
               <p className="text-xs font-medium uppercase text-fg-muted">Gastos acumulados</p>
               <p className="mt-1 text-2xl font-bold text-fg">
@@ -601,16 +616,6 @@ export function VehicleDetailPage() {
                 {deleting ? 'Excluindo...' : 'Excluir'}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {canCreateMaintenance && (
-        <div className="fixed bottom-20 left-0 right-0 px-4">
-          <div className="mx-auto max-w-3xl">
-            <Button className="w-full" size="lg" onClick={() => setShowMaintenanceModal(true)}>
-              + Nova manutenção
-            </Button>
           </div>
         </div>
       )}

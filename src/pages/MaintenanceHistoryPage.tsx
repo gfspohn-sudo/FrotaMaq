@@ -72,7 +72,7 @@ export function MaintenanceHistoryPage() {
     <div>
       <Header title="Histórico de Manutenções" />
 
-      <div className="page-section">
+      <div className="page-section pb-28 lg:pb-8">
         <div className="mb-6 flex flex-wrap gap-2">
           {FILTERS.map(f => (
             <button

@@ -174,6 +174,8 @@ export class Veiculo {
       intervalo_manutencao_dias: this.intervaloManutencaoDias,
       status: this.status,
       created_at: this.createdAt,
+      foto_url: this.fotoUrl,
+      fotos: this.fotoUrl ? [this.fotoUrl] : [],
     }
   }
 }

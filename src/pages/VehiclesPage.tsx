@@ -20,7 +20,7 @@ import { STATUS_VEICULO_LABELS } from '@/types/database'
 import { formatVehicleSubtitle, parseVehicleStatusParam } from '@/lib/vehicleDisplay'
 import { PlateBadge } from '@/components/ui/PlateBadge'
 import { getVeiculoMarca, getVeiculoModelo } from '@/lib/dbCompat'
-import { safeHttpsUrl } from '@/lib/safeMediaUrl'
+import { isSafeMediaSrc } from '@/lib/imageAttachment'
 
 export function VehiclesPage() {
   const { profile } = useAuth()
@@ -308,7 +308,7 @@ export function VehiclesPage() {
 }
 
 function VehicleThumb({ veiculo }: { veiculo: Veiculo }) {
-  const fotoSrc = safeHttpsUrl(veiculo.foto_url)
+  const fotoSrc = isSafeMediaSrc(veiculo.foto_url ?? veiculo.fotos?.[0])
 
   return (
     <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-muted">

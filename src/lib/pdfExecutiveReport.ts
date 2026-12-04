@@ -53,9 +53,13 @@ const STATUS_TEXT_COLORS: Record<string, Rgb> = {
   Elétrico: COLORS.action,
 }
 
-const HEADER_HEIGHT = 36
+const BASE_HEADER_HEIGHT = 36
 const FOOTER_HEIGHT = 14
 const MARGIN_X = 14
+
+function headerHeight(meta: ExecutiveReportMeta): number {
+  return meta.vehicleHeadline ? 46 : BASE_HEADER_HEIGHT
+}
 
 export interface ExecutivePdfTable {
   orientation?: 'portrait' | 'landscape'
@@ -87,9 +91,10 @@ function drawLogo(doc: jsPDF, x: number, y: number) {
 
 function drawHeader(doc: jsPDF, meta: ExecutiveReportMeta) {
   const { width } = pageSize(doc)
+  const height = headerHeight(meta)
 
   doc.setFillColor(...COLORS.white)
-  doc.rect(0, 0, width, HEADER_HEIGHT, 'F')
+  doc.rect(0, 0, width, height, 'F')
 
   drawLogo(doc, MARGIN_X, 8)
 
@@ -115,6 +120,14 @@ function drawHeader(doc: jsPDF, meta: ExecutiveReportMeta) {
     doc.text(meta.periodLabel, MARGIN_X + 15, 30.5)
   }
 
+  if (meta.vehicleHeadline) {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7.5)
+    doc.setTextColor(...COLORS.navy)
+    const vehicleLine = doc.splitTextToSize(`Veículo: ${meta.vehicleHeadline}`, width - MARGIN_X * 2 - 70)
+    doc.text(vehicleLine, MARGIN_X + 15, 36)
+  }
+
   const rightX = width - MARGIN_X
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
@@ -131,7 +144,7 @@ function drawHeader(doc: jsPDF, meta: ExecutiveReportMeta) {
 
   doc.setDrawColor(...COLORS.action)
   doc.setLineWidth(0.7)
-  doc.line(MARGIN_X, HEADER_HEIGHT - 1.2, width - MARGIN_X, HEADER_HEIGHT - 1.2)
+  doc.line(MARGIN_X, height - 1.2, width - MARGIN_X, height - 1.2)
 }
 
 function drawFooter(doc: jsPDF, page: number, pageCount: number) {
@@ -204,7 +217,8 @@ export function createExecutivePdf(meta: ExecutiveReportMeta, table: ExecutivePd
   })
 
   drawHeader(doc, meta)
-  const tableStart = drawKpis(doc, table.kpis ?? [], HEADER_HEIGHT + 4)
+  const top = headerHeight(meta)
+  const tableStart = drawKpis(doc, table.kpis ?? [], top + 4)
 
   if (table.rows.length === 0) {
     doc.setFont('helvetica', 'normal')
@@ -245,7 +259,7 @@ export function createExecutivePdf(meta: ExecutiveReportMeta, table: ExecutivePd
         fillColor: COLORS.canvas,
       },
       columnStyles: table.columnStyles,
-      margin: { top: HEADER_HEIGHT + 4, left: MARGIN_X, right: MARGIN_X, bottom: FOOTER_HEIGHT + 4 },
+      margin: { top: top + 4, left: MARGIN_X, right: MARGIN_X, bottom: FOOTER_HEIGHT + 4 },
       didParseCell: applyStatusColors,
       didDrawPage: data => {
         if (data.pageNumber > 1) drawHeader(doc, meta)

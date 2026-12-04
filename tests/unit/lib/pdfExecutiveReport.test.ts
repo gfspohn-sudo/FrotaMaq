@@ -11,6 +11,7 @@ describe('createExecutivePdf', () => {
         userName: 'Gabriel',
         userRole: 'Gestor',
         tenantName: 'Frota Demo',
+        vehicleHeadline: 'ABC-1D23 · Volvo FH 540 · 2024 · Diesel · 12.000 km · Disponível',
       },
       {
         orientation: 'landscape',

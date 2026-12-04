@@ -13,9 +13,10 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { useDataRefresh } from '@/hooks/useDataRefresh'
 import { getVeiculoReport } from '@/services/vehicleReports'
 import { getVeiculoById } from '@/services/vehicles'
-import { downloadVehicleReportCsv } from '@/services/vehicleReportExport'
+import { downloadVehicleReportCsv, downloadVehicleReportPdf } from '@/services/vehicleReportExport'
 import { formatCurrency } from '@/lib/maintenanceStatus'
 import { getVeiculoKm } from '@/lib/dbCompat'
+import { describeVehicle } from '@/lib/vehicleSpecs'
 import type { Manutencao, Veiculo } from '@/types/database'
 
 export function VehicleReportPage() {
@@ -58,10 +59,17 @@ export function VehicleReportPage() {
   useEffect(() => { load() }, [load])
   useDataRefresh(load)
 
-  function handleDownload() {
+  function handleDownloadCsv() {
     if (!veiculo) return
     downloadVehicleReportCsv(veiculo, manutencoes)
   }
+
+  function handleDownloadPdf() {
+    if (!veiculo) return
+    downloadVehicleReportPdf(veiculo, manutencoes)
+  }
+
+  const specs = veiculo ? describeVehicle(veiculo) : null
 
   return (
     <div>
@@ -89,11 +97,31 @@ export function VehicleReportPage() {
               <p className="mt-1 text-xs text-fg-subtle">Valor total em manutenções</p>
             </Card>
 
+            {specs && (
+              <Card>
+                <p className="text-xs font-medium uppercase text-fg-muted">Especificações do veículo</p>
+                <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {specs.lines.map(([label, value]) => (
+                    <div key={label} className="flex justify-between gap-3 text-sm">
+                      <dt className="text-fg-muted">{label}</dt>
+                      <dd className="font-medium text-fg">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Card>
+            )}
+
             {veiculo && (
-              <Button className="w-full" onClick={handleDownload}>
-                <Download className="mr-2 h-4 w-4" />
-                Baixar Relatório (Excel/CSV)
-              </Button>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button className="w-full" onClick={handleDownloadPdf}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Baixar PDF
+                </Button>
+                <Button variant="secondary" className="w-full" onClick={handleDownloadCsv}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Baixar CSV
+                </Button>
+              </div>
             )}
 
             {canViewMaintenance && (

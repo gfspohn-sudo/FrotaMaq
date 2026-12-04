@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { formatErrorMessage } from '@/lib/formatError'
 import type { TipoManutencao, Veiculo } from '@/types/database'
 import { TIPO_MANUTENCAO_LABELS } from '@/types/database'
+import { ImageAttachmentField } from '@/components/ImageAttachmentField'
 
 interface MaintenanceFormModalProps {
   isOpen: boolean
@@ -34,6 +35,7 @@ export function MaintenanceFormModal({ isOpen, onClose, veiculoId, onSuccess }: 
     pecas: '',
     observacao: '',
   })
+  const [anexos, setAnexos] = useState<string[]>([])
 
   useEffect(() => {
     if (isOpen) {
@@ -41,6 +43,7 @@ export function MaintenanceFormModal({ isOpen, onClose, veiculoId, onSuccess }: 
         if (data) setVeiculos(data)
       })
       if (veiculoId) setForm(prev => ({ ...prev, veiculo_id: veiculoId }))
+      setAnexos([])
     }
   }, [isOpen, veiculoId, filterEmpresaId, profile])
 
@@ -80,6 +83,7 @@ export function MaintenanceFormModal({ isOpen, onClose, veiculoId, onSuccess }: 
       pecas_trocadas: pecasTrocadas,
       observacao: form.observacao || null,
       km_atual_veiculo: selectedVeiculo?.quilometragem_atual ?? selectedVeiculo?.km_atual ?? undefined,
+      anexos,
     }, profile)
 
     setLoading(false)
@@ -172,6 +176,14 @@ export function MaintenanceFormModal({ isOpen, onClose, veiculoId, onSuccess }: 
           placeholder="Detalhes da oficina, garantia..."
           value={form.observacao}
           onChange={e => setForm(prev => ({ ...prev, observacao: e.target.value }))}
+        />
+
+        <ImageAttachmentField
+          label="Fotos da manutenção"
+          hint="Painel, falha ou serviço. Se o Storage não estiver disponível, a miniatura é comprimida no cliente."
+          values={anexos}
+          onChange={setAnexos}
+          pathPrefix={`manutencoes/${form.veiculo_id || 'os'}`}
         />
 
         {error && (

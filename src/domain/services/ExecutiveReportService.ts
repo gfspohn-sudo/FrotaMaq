@@ -1,7 +1,6 @@
 import type { Manutencao, Reserva, StatusVeiculo, Veiculo } from '@/types/database'
 import {
   STATUS_MANUTENCAO_LABELS,
-  STATUS_VEICULO_LABELS,
   TIPO_MANUTENCAO_LABELS,
 } from '@/types/database'
 import { PeriodoFinanceiro } from '@/domain/value-objects/PeriodoFinanceiro'
@@ -12,8 +11,6 @@ import {
   getManutencaoStatus,
   getManutencaoValor,
   getVeiculoKm,
-  getVeiculoMarca,
-  getVeiculoModelo,
   normalizeTipoManutencao,
 } from '@/lib/dbCompat'
 import { formatDate } from '@/lib/maintenanceStatus'
@@ -28,6 +25,7 @@ import {
   type TipoCombustivel,
 } from '@/utils/esgCalculator'
 import { toCsvWithMeta } from '@/lib/csvFile'
+import { describeVehicle } from '@/lib/vehicleSpecs'
 
 export type ExecutiveReportKind = 'frota' | 'esg' | 'manutencoes'
 
@@ -50,6 +48,8 @@ export interface ExecutiveReportMeta {
   userName: string
   userRole: string
   tenantName: string
+  vehicleHeadline?: string
+  vehicleSpecs?: Array<readonly [string, string]>
 }
 
 export interface ReportKpi {
@@ -62,6 +62,7 @@ export interface FleetReportRow {
   placa: string
   modelo: string
   marca: string
+  ano: string
   status: string
   statusKey: StatusVeiculo
   km: number
@@ -108,7 +109,13 @@ export interface MaintenanceReportRow {
   os: string
   data: string
   placa: string
+  marca: string
   modelo: string
+  ano: string
+  combustivel: string
+  kmLabel: string
+  statusVeiculo: string
+  veiculoDetalhe: string
   tipo: string
   descricao: string
   pecas: string
@@ -208,7 +215,25 @@ function csvMeta(meta: ExecutiveReportMeta): Array<readonly [string, string]> {
     ['Emitido em', formatEmittedAt(meta.emittedAt)],
     ['Usuário', `${meta.userName} (${meta.userRole})`],
     ['Empresa', meta.tenantName],
+    ...(meta.vehicleHeadline ? [['Veículo filtrado', meta.vehicleHeadline] as const] : []),
+    ...(meta.vehicleSpecs ?? []),
   ]
+}
+
+export function withVehicleFilterMeta(
+  meta: ExecutiveReportMeta,
+  veiculos: Veiculo[],
+  veiculoId?: string,
+): ExecutiveReportMeta {
+  if (!veiculoId) return meta
+  const veiculo = veiculos.find(item => item.id === veiculoId)
+  if (!veiculo) return meta
+  const specs = describeVehicle(veiculo)
+  return {
+    ...meta,
+    vehicleHeadline: specs.headline,
+    vehicleSpecs: specs.lines,
+  }
 }
 
 export function formatEmittedAt(date = new Date()): string {
@@ -253,15 +278,17 @@ export class ExecutiveReportService {
       statusCounts[veiculo.status] += 1
       healthCounts[insight.nivelRisco] += 1
       const km = getVeiculoKm(veiculo)
+      const specs = describeVehicle(veiculo)
       return {
-        placa: veiculo.placa,
-        modelo: getVeiculoModelo(veiculo),
-        marca: getVeiculoMarca(veiculo),
-        status: STATUS_VEICULO_LABELS[veiculo.status],
+        placa: specs.placa,
+        modelo: specs.modelo,
+        marca: specs.marca,
+        ano: specs.ano,
+        status: specs.status,
         statusKey: veiculo.status,
         km,
-        kmLabel: formatKm(km),
-        combustivel: COMBUSTIVEL_LABELS[resolveVehicleFuelType(veiculo)],
+        kmLabel: specs.kmLabel,
+        combustivel: specs.combustivel,
         saude: SAUDE_LABELS[insight.nivelRisco],
         saudeKey: insight.nivelRisco,
         resumo: insight.resumo,
@@ -285,14 +312,15 @@ export class ExecutiveReportService {
   static fleetToCsv(report: FleetReport, meta: ExecutiveReportMeta): string {
     return toCsvWithMeta(
       csvMeta(meta),
-      ['Placa', 'Modelo', 'Marca', 'Status', 'KM acumulado', 'Combustível', 'Saúde', 'Resumo'],
+      ['Placa', 'Marca', 'Modelo', 'Ano', 'Tipo de combustível', 'Quilometragem atual', 'Status operacional', 'Saúde', 'Resumo'],
       report.rows.map(row => [
         row.placa,
-        row.modelo,
         row.marca,
-        row.status,
-        row.km,
+        row.modelo,
+        row.ano,
         row.combustivel,
+        row.kmLabel,
+        row.status,
         row.saude,
         row.resumo,
       ]),
@@ -397,16 +425,23 @@ export class ExecutiveReportService {
       pecasCount += manutencao.pecas_trocadas?.length ?? 0
       const custo = getManutencaoValor(manutencao)
       totalCusto += custo
-      const placa = veiculo?.placa ?? manutencao.veiculos?.placa ?? '—'
+      const specs = describeVehicle(veiculo)
+      const placa = veiculo?.placa ?? manutencao.veiculos?.placa ?? specs.placa
       const modelo = veiculo
-        ? getVeiculoModelo(veiculo)
-        : (manutencao.veiculos?.modelo ?? manutencao.veiculos?.nome_exibicao ?? '—')
+        ? specs.modelo
+        : (manutencao.veiculos?.modelo ?? manutencao.veiculos?.nome_exibicao ?? specs.modelo)
 
       return {
         os: `OS-${String(index + 1).padStart(3, '0')}`,
         data: safeFormatDate(getManutencaoData(manutencao)),
         placa,
+        marca: specs.marca,
         modelo,
+        ano: specs.ano,
+        combustivel: specs.combustivel,
+        kmLabel: specs.kmLabel,
+        statusVeiculo: specs.status,
+        veiculoDetalhe: specs.detailBlock,
         tipo: TIPO_MANUTENCAO_LABELS[tipo],
         descricao: manutencao.descricao,
         pecas: formatPecas(manutencao.pecas_trocadas),
@@ -430,37 +465,20 @@ export class ExecutiveReportService {
   }
 
   static maintenanceToCsv(report: MaintenanceReport, meta: ExecutiveReportMeta, includeCosts = true): string {
+    const vehicleHeaders = ['Placa', 'Marca', 'Modelo', 'Ano', 'Tipo de combustível', 'KM atual', 'Status operacional']
     const headers = includeCosts
-      ? ['OS', 'Data', 'Placa', 'Modelo', 'Tipo', 'Descrição', 'Peças trocadas', 'Custo (R$)', 'Preventiva', 'Status']
-      : ['OS', 'Data', 'Placa', 'Modelo', 'Tipo', 'Descrição', 'Peças trocadas', 'Preventiva', 'Status']
+      ? ['OS', 'Data', ...vehicleHeaders, 'Tipo', 'Descrição', 'Peças trocadas', 'Custo (R$)', 'Preventiva', 'Status']
+      : ['OS', 'Data', ...vehicleHeaders, 'Tipo', 'Descrição', 'Peças trocadas', 'Preventiva', 'Status']
 
     return toCsvWithMeta(
       csvMeta(meta),
       headers,
-      report.rows.map(row => includeCosts
-        ? [
-            row.os,
-            row.data,
-            row.placa,
-            row.modelo,
-            row.tipo,
-            row.descricao,
-            row.pecas,
-            formatNumber(row.custo, 2),
-            row.preventiva,
-            row.status,
-          ]
-        : [
-            row.os,
-            row.data,
-            row.placa,
-            row.modelo,
-            row.tipo,
-            row.descricao,
-            row.pecas,
-            row.preventiva,
-            row.status,
-          ]),
+      report.rows.map(row => {
+        const vehicleCells = [row.placa, row.marca, row.modelo, row.ano, row.combustivel, row.kmLabel, row.statusVeiculo]
+        return includeCosts
+          ? [row.os, row.data, ...vehicleCells, row.tipo, row.descricao, row.pecas, formatNumber(row.custo, 2), row.preventiva, row.status]
+          : [row.os, row.data, ...vehicleCells, row.tipo, row.descricao, row.pecas, row.preventiva, row.status]
+      }),
     )
   }
 }

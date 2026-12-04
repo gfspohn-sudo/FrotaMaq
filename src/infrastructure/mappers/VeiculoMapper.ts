@@ -1,5 +1,6 @@
 import type { NovoVeiculo, StatusVeiculo, Veiculo as VeiculoDTO } from '@/types/database'
 import { Veiculo } from '@/domain/entities/Veiculo'
+import { mergeAttachments } from '@/lib/attachmentStore'
 
 type VeiculoRow = VeiculoDTO & {
   nome_exibicao?: string | null
@@ -101,6 +102,7 @@ export class VeiculoMapper {
       intervalo_manutencao_km: input.intervalo_manutencao_km ?? 10000,
       intervalo_manutencao_dias: input.intervalo_manutencao_dias ?? 180,
       status: VeiculoMapper.mapStatusToDb(input.status ?? 'disponivel'),
+      ...(input.foto_url ? { foto_url: input.foto_url } : {}),
     }
   }
 
@@ -125,6 +127,7 @@ export class VeiculoMapper {
     if (input.empresa_id != null) payload.empresa_id = input.empresa_id
     if (input.intervalo_manutencao_km != null) payload.intervalo_manutencao_km = input.intervalo_manutencao_km
     if (input.intervalo_manutencao_dias != null) payload.intervalo_manutencao_dias = input.intervalo_manutencao_dias
+    if (input.foto_url !== undefined) payload.foto_url = input.foto_url
 
     return payload
   }
@@ -144,7 +147,7 @@ export class VeiculoMapper {
       anoCarroceria: row.ano_carroceria ?? null,
       kmAtual: row.quilometragem_atual ?? row.km_atual ?? 0,
       status: VeiculoMapper.mapStatusFromDb(row.status),
-      fotoUrl: row.foto_url ?? null,
+      fotoUrl: mergeAttachments('veiculo', row.id, [row.foto_url, ...(row.fotos ?? [])])[0] ?? null,
       createdAt: row.created_at,
       empresaNome: row.empresas?.nome ?? null,
       intervaloManutencaoKm: row.intervalo_manutencao_km ?? 10000,
@@ -158,7 +161,9 @@ export class VeiculoMapper {
   }
 
   static toDTO(entity: Veiculo): VeiculoDTO {
-    return entity.toDTO()
+    const dto = entity.toDTO()
+    const fotos = mergeAttachments('veiculo', entity.id, [entity.fotoUrl, ...(dto.fotos ?? [])])
+    return { ...dto, foto_url: fotos[0] ?? null, fotos }
   }
 
   static toDTOList(entities: Veiculo[] | null): VeiculoDTO[] | null {
