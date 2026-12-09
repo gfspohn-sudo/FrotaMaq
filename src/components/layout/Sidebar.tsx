@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useI18n } from '@/contexts/I18nContext'
 import { useTenant } from '@/contexts/TenantContext'
 import { useNavItems } from '@/hooks/useNavItems'
+import { PwaInstallButton } from '@/components/PwaInstallButton'
 
 interface SidebarProps {
   onNavigate?: () => void
@@ -78,6 +79,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       </nav>
 
       <div className="border-t border-border px-4 py-4">
+        <PwaInstallButton variant="secondary" size="sm" compact className="mb-3 w-full" />
         <p className="truncate text-sm font-medium text-fg">{profile?.nome ?? 'Usuário'}</p>
         <p className="truncate text-xs text-fg-muted">{profile?.email}</p>
       </div>

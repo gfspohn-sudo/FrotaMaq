@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { SupabaseConfigAlert } from '@/components/SupabaseConfigAlert'
+import { PwaInstallButton } from '@/components/PwaInstallButton'
 import { validarChaveConvite } from '@/services/inviteKeys'
 
 type AuthMode = 'login' | 'signup'
@@ -235,6 +236,8 @@ export function LoginPage() {
               <Button type="submit" className="w-full" size="lg" loading={loading}>
                 {loading ? 'Entrando...' : 'Entrar'}
               </Button>
+
+              <PwaInstallButton variant="secondary" size="md" className="w-full" />
 
               <p className="text-center text-sm text-fg-muted">
                 Não tem uma conta?{' '}

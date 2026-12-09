@@ -13,8 +13,8 @@ export class ReservaMapper {
       kmIdaVolta: row.km_ida_volta,
       kmInicial: row.km_inicial ?? null,
       kmFinal: row.km_final ?? null,
-      kmPercorrido: row.km_percorrido ?? null,
-      dataFim: row.data_fim ?? null,
+      kmPercorrido: resolveKmPercorrido(row),
+      dataFim: row.data_fim ?? row.data_resposta ?? null,
       status: row.status,
       observacaoGestor: row.observacao_gestor,
       motivoRecusa: row.motivo_recusa ?? row.observacao_gestor,
@@ -35,4 +35,14 @@ export class ReservaMapper {
     if (!entities) return null
     return entities.map(e => e.toDTO())
   }
+}
+
+function resolveKmPercorrido(row: ReservaDTO): number | null {
+  if (row.km_percorrido != null && row.km_percorrido > 0) return row.km_percorrido
+  if (row.km_percorrida != null && row.km_percorrida > 0) return row.km_percorrida
+  if (row.km_final != null && row.km_inicial != null) {
+    const delta = row.km_final - row.km_inicial
+    return delta >= 0 ? delta : null
+  }
+  return row.km_percorrido ?? row.km_percorrida ?? null
 }

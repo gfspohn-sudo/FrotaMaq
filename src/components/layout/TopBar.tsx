@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useI18n } from '@/contexts/I18nContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { NotificationBell } from '@/components/layout/NotificationBell'
+import { PwaInstallButton } from '@/components/PwaInstallButton'
 
 interface TopBarProps {
   onMenuClick: () => void
@@ -44,6 +45,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <PwaInstallButton variant="ghost" size="sm" compact className="hidden sm:inline-flex" />
           <button
             type="button"
             onClick={() => setLocale(locale === 'pt-BR' ? 'en-US' : 'pt-BR')}

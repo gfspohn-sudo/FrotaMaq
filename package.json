@@ -13,6 +13,7 @@
     "test:security": "vitest run tests/security",
     "test:e2e": "playwright test",
     "seed:users": "node --env-file=.env scripts/seed-test-users.mjs",
+    "seed:banca": "node --env-file=.env scripts/seed-banca-demo.mjs",
     "configure:supabase-auth": "node --env-file=.env scripts/configure-supabase-auth-urls.mjs"
   },
   "dependencies": {

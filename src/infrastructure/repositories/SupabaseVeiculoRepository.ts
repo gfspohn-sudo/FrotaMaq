@@ -5,7 +5,7 @@ import type { NovoVeiculo } from '@/types/database'
 import { VeiculoMapper } from '@/infrastructure/mappers/VeiculoMapper'
 import type { Veiculo as VeiculoDTO } from '@/types/database'
 import { writeStoredAttachments } from '@/lib/attachmentStore'
-import { isMissingColumnError, omitKeys } from '@/lib/supabaseOptionalColumns'
+import { retryOmittingUnknownColumns } from '@/lib/supabaseOptionalColumns'
 
 export class SupabaseVeiculoRepository implements IVeiculoRepository {
   async findAll(filter?: VeiculoListFilter) {
@@ -43,12 +43,11 @@ export class SupabaseVeiculoRepository implements IVeiculoRepository {
 
   async create(input: NovoVeiculo) {
     return runSupabaseQuery('veiculos.create', async () => {
-      let payload = VeiculoMapper.toDbPayload(input)
-      let { data, error } = await supabase.from('veiculos').insert(payload).select('*, empresas(nome)').single()
-      if (error && isMissingColumnError(error) && 'foto_url' in payload) {
-        payload = omitKeys(payload, ['foto_url'])
-        ;({ data, error } = await supabase.from('veiculos').insert(payload).select('*, empresas(nome)').single())
-      }
+      const payload = VeiculoMapper.toDbPayload(input)
+      const { data, error } = await retryOmittingUnknownColumns(payload, async next => {
+        const result = await supabase.from('veiculos').insert(next).select('*, empresas(nome)').single()
+        return { data: result.data, error: result.error }
+      })
       const entity = data ? VeiculoMapper.toDomain(data as VeiculoDTO) : null
       if (entity) {
         writeStoredAttachments('veiculo', entity.id, input.fotos ?? (input.foto_url ? [input.foto_url] : []))
@@ -59,17 +58,13 @@ export class SupabaseVeiculoRepository implements IVeiculoRepository {
 
   async update(id: string, input: Partial<NovoVeiculo>, empresaId?: string) {
     return runSupabaseQuery('veiculos.update', async () => {
-      let payload = VeiculoMapper.toDbUpdate(input)
-      const runUpdate = async () => {
-        let query = supabase.from('veiculos').update(payload).eq('id', id)
+      const payload = VeiculoMapper.toDbUpdate(input)
+      const { data, error } = await retryOmittingUnknownColumns(payload, async next => {
+        let query = supabase.from('veiculos').update(next).eq('id', id)
         if (empresaId) query = query.eq('empresa_id', empresaId)
-        return query.select('*, empresas(nome)').single()
-      }
-      let { data, error } = await runUpdate()
-      if (error && isMissingColumnError(error) && 'foto_url' in payload) {
-        payload = omitKeys(payload, ['foto_url'])
-        ;({ data, error } = await runUpdate())
-      }
+        const result = await query.select('*, empresas(nome)').single()
+        return { data: result.data, error: result.error }
+      })
       const entity = data ? VeiculoMapper.toDomain(data as VeiculoDTO) : null
       if (entity && (input.fotos || input.foto_url !== undefined)) {
         writeStoredAttachments('veiculo', entity.id, input.fotos ?? (input.foto_url ? [input.foto_url] : []))

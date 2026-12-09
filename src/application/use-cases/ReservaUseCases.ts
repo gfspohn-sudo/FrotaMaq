@@ -228,6 +228,19 @@ export class FinalizarViagemUseCase {
       return { data: null, error: new Error(validation.message) }
     }
 
+    const distancia = reserva.calcularKmPercorrido(kmFinal, kmInicial)
+    if (veiculo) {
+      const novaKm = Math.max(veiculo.kmAtual.value, kmFinal)
+      const veiculoUpdate = await this.veiculoRepo.update(
+        veiculo.id,
+        { km_atual: novaKm, status: 'disponivel' },
+        scoped.empresaId,
+      )
+      if (veiculoUpdate.error) {
+        return { data: null, error: veiculoUpdate.error }
+      }
+    }
+
     const { data, error } = await this.reservaRepo.finalizarViagem(
       reservaId,
       kmFinal,
@@ -239,14 +252,7 @@ export class FinalizarViagemUseCase {
       return { data: null, error: error ?? new Error('Não foi possível finalizar a viagem.') }
     }
 
-    const distancia = data.calcularKmPercorrido(kmFinal, kmInicial)
     if (veiculo) {
-      const novaKm = Math.max(veiculo.kmAtual.value, kmFinal)
-      await this.veiculoRepo.update(
-        veiculo.id,
-        { km_atual: novaKm, status: 'disponivel' },
-        scoped.empresaId,
-      )
       await recordAuditEvent({
         acao: 'veiculo_liberado',
         profile,
@@ -257,6 +263,6 @@ export class FinalizarViagemUseCase {
       })
     }
 
-    return { data: { ...data.toDTO(), km_percorrido: distancia }, error: null }
+    return { data: { ...data.toDTO(), km_percorrido: distancia, km_final: kmFinal, km_inicial: kmInicial }, error: null }
   }
 }

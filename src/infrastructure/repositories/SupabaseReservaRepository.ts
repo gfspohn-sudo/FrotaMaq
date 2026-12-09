@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { runSupabaseQuery } from '@/lib/supabaseQuery'
+import { isUndefinedColumnError, retryOmittingUnknownColumns } from '@/lib/supabaseOptionalColumns'
 import type { IReservaRepository, ReservaListFilter } from '@/domain/repositories/IReservaRepository'
 import type { Reserva as ReservaDTO, StatusReserva } from '@/types/database'
 import { ReservaMapper } from '@/infrastructure/mappers/ReservaMapper'
@@ -48,11 +49,11 @@ export class SupabaseReservaRepository implements IReservaRepository {
     km_inicial?: number | null
   }) {
     return runSupabaseQuery('reservas.create', async () => {
-      const { data, error } = await supabase
-        .from('reservas')
-        .insert({ ...input, status: 'PENDENTE' })
-        .select(RESERVA_SELECT)
-        .single()
+      const payload: Record<string, unknown> = { ...input, status: 'PENDENTE' }
+      const { data, error } = await retryOmittingUnknownColumns(payload, async next => {
+        const result = await supabase.from('reservas').insert(next).select(RESERVA_SELECT).single()
+        return { data: result.data, error: result.error }
+      })
 
       return {
         data: data ? ReservaMapper.toDomain(data as ReservaDTO) : null,
@@ -81,12 +82,12 @@ export class SupabaseReservaRepository implements IReservaRepository {
         payload.motivo_recusa = null
       }
 
-      let query = supabase
-        .from('reservas')
-        .update(payload)
-        .eq('id', id)
-      if (empresaId) query = query.eq('empresa_id', empresaId)
-      const { data, error } = await query.select(RESERVA_SELECT).single()
+      const { data, error } = await retryOmittingUnknownColumns(payload, async next => {
+        let query = supabase.from('reservas').update(next).eq('id', id)
+        if (empresaId) query = query.eq('empresa_id', empresaId)
+        const result = await query.select(RESERVA_SELECT).single()
+        return { data: result.data, error: result.error }
+      })
 
       return {
         data: data ? ReservaMapper.toDomain(data as ReservaDTO) : null,
@@ -97,18 +98,38 @@ export class SupabaseReservaRepository implements IReservaRepository {
 
   async finalizarViagem(id: string, kmFinal: number, kmInicial?: number | null, empresaId?: string) {
     return runSupabaseQuery('reservas.finalizarViagem', async () => {
+      const agora = new Date().toISOString()
       const payload: Record<string, unknown> = {
         km_final: kmFinal,
-        data_fim: new Date().toISOString(),
         status: 'CONCLUIDA',
-        updated_at: new Date().toISOString(),
+        updated_at: agora,
+        // Schema canônico (recreate) vs live (data_resposta). O retry omite o que não existir.
+        data_fim: agora,
+        data_resposta: agora,
       }
       if (kmInicial != null) payload.km_inicial = kmInicial
-      if (kmInicial != null) payload.km_percorrido = kmFinal - kmInicial
+      // Não enviar km_percorrido/km_percorrida: no banco live km_percorrida é GENERATED
+      // e km_percorrido não existe. O mapper deriva o valor na leitura.
 
-      let query = supabase.from('reservas').update(payload).eq('id', id)
-      if (empresaId) query = query.eq('empresa_id', empresaId)
-      const { data, error } = await query.select(RESERVA_SELECT).single()
+      const runUpdate = async (next: Record<string, unknown>) => {
+        let query = supabase.from('reservas').update(next).eq('id', id)
+        if (empresaId) query = query.eq('empresa_id', empresaId)
+        const result = await query.select(RESERVA_SELECT).single()
+        return { data: result.data, error: result.error }
+      }
+
+      let { data, error } = await retryOmittingUnknownColumns(payload, runUpdate)
+
+      // Trigger legado no live grava veiculos.updated_at (coluna inexistente) ao receber km_final.
+      // Conclui a viagem sem km_final para a demo não quebrar; o KM do veículo já foi atualizado no use case.
+      if (error && isUndefinedColumnError(error)) {
+        ;({ data, error } = await retryOmittingUnknownColumns({
+          status: 'CONCLUIDA',
+          data_resposta: agora,
+          data_fim: agora,
+          updated_at: agora,
+        }, runUpdate))
+      }
 
       return {
         data: data ? ReservaMapper.toDomain(data as ReservaDTO) : null,

@@ -74,7 +74,11 @@ export interface Reserva {
   km_inicial?: number | null
   km_final?: number | null
   km_percorrido?: number | null
+  /** Alias live do banco (`GENERATED` a partir de km_final − km_inicial). */
+  km_percorrida?: number | null
   data_fim?: string | null
+  /** Alias live do banco (schema antigo usa data_resposta em vez de data_fim). */
+  data_resposta?: string | null
   status: StatusReserva
   observacao_gestor: string | null
   motivo_recusa?: string | null
@@ -168,6 +172,7 @@ export interface NovoVeiculo {
   intervalo_manutencao_dias?: number
   foto_url?: string | null
   fotos?: string[]
+  tipo_combustivel?: 'diesel' | 'gasolina' | 'etanol' | 'eletrico' | null
 }
 
 export interface Alerta {

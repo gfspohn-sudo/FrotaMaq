@@ -5,7 +5,7 @@ import type { TenantFilter } from '@/domain/types/enums'
 import type { Manutencao as ManutencaoDTO, NovaManutencao, StatusManutencao } from '@/types/database'
 import { ManutencaoMapper, MANUTENCAO_VEICULO_SELECT } from '@/infrastructure/mappers/ManutencaoMapper'
 import { writeStoredAttachments } from '@/lib/attachmentStore'
-import { isMissingColumnError, omitKeys } from '@/lib/supabaseOptionalColumns'
+import { retryOmittingUnknownColumns } from '@/lib/supabaseOptionalColumns'
 
 const SELECT = `*, veiculos(${MANUTENCAO_VEICULO_SELECT})`
 const ACTIVE_DB_STATUSES = ['PENDENTE', 'EM_ANDAMENTO', 'pendente', 'em_andamento', 'AGENDADA', 'agendada']
@@ -58,12 +58,11 @@ export class SupabaseManutencaoRepository implements IManutencaoRepository {
 
   async create(input: NovaManutencao) {
     return runSupabaseQuery('manutencoes.create', async () => {
-      let payload = ManutencaoMapper.toDbPayload(input)
-      let { data, error } = await supabase.from('manutencoes').insert(payload).select(SELECT).single()
-      if (error && isMissingColumnError(error) && 'anexos' in payload) {
-        payload = omitKeys(payload, ['anexos'])
-        ;({ data, error } = await supabase.from('manutencoes').insert(payload).select(SELECT).single())
-      }
+      const payload = ManutencaoMapper.toDbPayload(input)
+      const { data, error } = await retryOmittingUnknownColumns(payload, async next => {
+        const result = await supabase.from('manutencoes').insert(next).select(SELECT).single()
+        return { data: result.data, error: result.error }
+      })
       const entity = data ? ManutencaoMapper.toDomain(data as ManutencaoDTO) : null
       if (entity && input.anexos) writeStoredAttachments('manutencao', entity.id, input.anexos)
       return { data: entity, error }
@@ -95,17 +94,12 @@ export class SupabaseManutencaoRepository implements IManutencaoRepository {
     }
 
     return runSupabaseQuery('manutencoes.update', async () => {
-      let nextPayload = payload
-      const runUpdate = async () => {
-        let query = supabase.from('manutencoes').update(nextPayload).eq('id', id)
+      const { data, error } = await retryOmittingUnknownColumns(payload, async next => {
+        let query = supabase.from('manutencoes').update(next).eq('id', id)
         if (empresaId) query = query.eq('empresa_id', empresaId)
-        return query.select(SELECT).single()
-      }
-      let { data, error } = await runUpdate()
-      if (error && isMissingColumnError(error) && 'anexos' in nextPayload) {
-        nextPayload = omitKeys(nextPayload, ['anexos'])
-        ;({ data, error } = await runUpdate())
-      }
+        const result = await query.select(SELECT).single()
+        return { data: result.data, error: result.error }
+      })
       const entity = data ? ManutencaoMapper.toDomain(data as ManutencaoDTO) : null
       if (entity && input.anexos) writeStoredAttachments('manutencao', entity.id, input.anexos)
       return { data: entity, error }

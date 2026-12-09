@@ -90,9 +90,14 @@ export class VeiculoMapper {
   /** Converte payload de domínio para colunas atuais da tabela `veiculos`. */
   static toDbPayload(input: NovoVeiculo): Record<string, unknown> {
     const anoModelo = input.ano_modelo ?? input.ano ?? null
+    const fuelLabel = fuelDisplayName(input.tipo_combustivel)
+    const baseName = `${input.marca} ${input.modelo}`.trim()
+    const nomeExibicao = fuelLabel && !baseName.toLowerCase().includes(fuelLabel.toLowerCase())
+      ? `${baseName} ${fuelLabel}`
+      : baseName
     return {
       empresa_id: input.empresa_id,
-      nome_exibicao: `${input.marca} ${input.modelo}`.trim(),
+      nome_exibicao: nomeExibicao,
       placa: input.placa.trim().toUpperCase(),
       ano: anoModelo,
       ano_modelo: anoModelo,
@@ -103,6 +108,7 @@ export class VeiculoMapper {
       intervalo_manutencao_dias: input.intervalo_manutencao_dias ?? 180,
       status: VeiculoMapper.mapStatusToDb(input.status ?? 'disponivel'),
       ...(input.foto_url ? { foto_url: input.foto_url } : {}),
+      ...(input.tipo_combustivel ? { tipo_combustivel: input.tipo_combustivel } : {}),
     }
   }
 
@@ -128,6 +134,7 @@ export class VeiculoMapper {
     if (input.intervalo_manutencao_km != null) payload.intervalo_manutencao_km = input.intervalo_manutencao_km
     if (input.intervalo_manutencao_dias != null) payload.intervalo_manutencao_dias = input.intervalo_manutencao_dias
     if (input.foto_url !== undefined) payload.foto_url = input.foto_url
+    if (input.tipo_combustivel !== undefined) payload.tipo_combustivel = input.tipo_combustivel
 
     return payload
   }
@@ -169,5 +176,20 @@ export class VeiculoMapper {
   static toDTOList(entities: Veiculo[] | null): VeiculoDTO[] | null {
     if (!entities) return null
     return entities.map(e => e.toDTO())
+  }
+}
+
+function fuelDisplayName(tipo?: NovoVeiculo['tipo_combustivel']): string {
+  switch (tipo) {
+    case 'diesel':
+      return 'Diesel'
+    case 'gasolina':
+      return 'Gasolina'
+    case 'etanol':
+      return 'Etanol'
+    case 'eletrico':
+      return 'Elétrico'
+    default:
+      return ''
   }
 }
